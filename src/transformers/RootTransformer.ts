@@ -438,9 +438,24 @@ export default class RootTransformer {
 
   processPossibleTypeRange(): boolean {
     if (this.tokens.currentToken().isType) {
+      // Normally we preserve line breaks in removed types so that line numbers are unchanged, but
+      // a line break right after `return`, `throw`, or `yield` ends the statement, e.g. for
+      // `return <\n  T,\n>(x: T) => x`, so in that case we need to get rid of the line breaks.
+      const prevIndex = this.tokens.currentIndex() - 1;
+      const isAfterRestrictedKeyword =
+        prevIndex >= 0 &&
+        (this.tokens.matches1AtIndex(prevIndex, tt._return) ||
+          this.tokens.matches1AtIndex(prevIndex, tt._throw) ||
+          this.tokens.matches1AtIndex(prevIndex, tt._yield));
       this.tokens.removeInitialToken();
       while (this.tokens.currentToken().isType) {
+        if (isAfterRestrictedKeyword) {
+          this.tokens.collapseLineBreaksBeforeCurrentToken();
+        }
         this.tokens.removeToken();
+      }
+      if (isAfterRestrictedKeyword) {
+        this.tokens.collapseLineBreaksBeforeCurrentToken();
       }
       return true;
     }

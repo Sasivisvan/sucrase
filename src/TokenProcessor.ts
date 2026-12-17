@@ -20,6 +20,8 @@ export default class TokenProcessor {
   // output code.
   private resultMappings: Array<number | undefined> = new Array(this.tokens.length);
   private tokenIndex = 0;
+  // Index of a token whose preceding line breaks should be collapsed, or -1 if there is none.
+  private collapseLineBreaksTokenIndex = -1;
 
   constructor(
     readonly code: string,
@@ -178,7 +180,22 @@ export default class TokenProcessor {
     if (this.isFlowEnabled) {
       whitespaceAndComments = whitespaceAndComments.replace(/@flow/g, "");
     }
+    if (
+      this.tokenIndex === this.collapseLineBreaksTokenIndex &&
+      /[\r\n\u2028\u2029]/.test(whitespaceAndComments)
+    ) {
+      return " ";
+    }
     return whitespaceAndComments;
+  }
+
+  /**
+   * Make the whitespace and comments before the current token come out as a single space if they
+   * contain any line break. This is useful when removing code that follows a restricted production
+   * like `return`, where a line break would otherwise trigger automatic semicolon insertion.
+   */
+  collapseLineBreaksBeforeCurrentToken(): void {
+    this.collapseLineBreaksTokenIndex = this.tokenIndex;
   }
 
   replaceToken(newCode: string): void {

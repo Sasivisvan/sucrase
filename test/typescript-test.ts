@@ -1101,6 +1101,73 @@ describe("typescript transform", () => {
     );
   });
 
+  it("does not let a multi-line type parameter list after return cause ASI", () => {
+    assertTypeScriptResult(
+      `
+      function make() {
+        return <
+          T,
+        >(x: T) => x;
+      }
+    `,
+      `"use strict";
+      function make() {
+        return (x) => x;
+      }
+    `,
+    );
+  });
+
+  it("does not let a line break after a type parameter list following return cause ASI", () => {
+    assertTypeScriptResult(
+      `
+      function make() {
+        return <T,>
+          (x: T) => x;
+      }
+    `,
+      `"use strict";
+      function make() {
+        return  (x) => x;
+      }
+    `,
+    );
+  });
+
+  it("does not let a multi-line type assertion after return, throw, or yield cause ASI", () => {
+    assertTypeScriptResult(
+      `
+      function* f() {
+        if (a) {
+          return <
+            number
+          >foo;
+        }
+        if (b) {
+          throw <
+            Error
+          >bar;
+        }
+        yield <
+          string
+        >baz;
+      }
+    `,
+      `"use strict";
+      function* f() {
+        if (a) {
+          return foo;
+        }
+        if (b) {
+          throw bar;
+        }
+        yield baz;
+      }
+    `,
+      {transforms: ["typescript", "imports"]},
+    );
+  });
+
   it("handles conditional types", () => {
     assertTypeScriptResult(
       `
